@@ -1,0 +1,42 @@
+name: post-reel
+on:
+  schedule:
+    - cron: '17 17 * * *'
+  workflow_dispatch:
+    inputs:
+      post:
+        description: 'Post to Instagram?'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - run: pip install kokoro-onnx soundfile numpy pillow requests
+      - run: |
+          B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          curl -sSLfO $B/kokoro-v1.0.onnx
+          curl -sSLfO $B/voices-v1.0.bin
+      - run: python bot.py
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          POST: ${{ github.event_name == 'schedule' || inputs.post }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: reel.mp4
+      - run: |
+          if [ -f posted.txt ]; then
+            git config user.name bot
+            git config user.email bot@users.noreply.github.com
+            git add posted.txt
+            git diff --cached --quiet || (git commit -m "posted" && git push)
+          fi
